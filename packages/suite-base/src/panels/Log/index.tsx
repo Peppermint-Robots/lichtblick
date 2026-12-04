@@ -41,6 +41,7 @@ import { normalizedLogMessage } from "./conversion";
 import filterMessages from "./filterMessages";
 import { buildSettingsTree } from "./settings";
 import { Config, LogMessageEvent } from "./types";
+import { useSeekToLine } from "./useSeekToLine";
 
 type FilterBarProps = {
   searchTerms: Set<string>;
@@ -139,10 +140,12 @@ const LogPanel = React.memo(({ config, saveConfig }: Props) => {
 
   const topicToRender = config.topicToRender ?? defaultTopicToRender ?? "/rosout";
 
-  const { [topicToRender]: messages = [] } = useMessagesByTopic({
+  const { [topicToRender]: history = [] } = useMessagesByTopic({
     topics: [topicToRender],
     historySize: 100000,
   }) as { [key: string]: LogMessageEvent[] };
+
+  const { messages, onSelect } = useSeekToLine(topicToRender, history);
 
   // avoid making new sets for node names
   // the filter bar uess the node names during on-demand filtering
@@ -206,9 +209,10 @@ const LogPanel = React.memo(({ config, saveConfig }: Props) => {
 
   const normalizedMessages = useMemo(
     () =>
-      filteredMessages.map((logMessage) =>
-        normalizedLogMessage(logMessage.schemaName, logMessage["message"]),
-      ),
+      filteredMessages.map((logMessage) => ({
+        ...normalizedLogMessage(logMessage.schemaName, logMessage["message"]),
+        receiveTime: logMessage.receiveTime,
+      })),
     [filteredMessages],
   );
 
@@ -247,7 +251,7 @@ const LogPanel = React.memo(({ config, saveConfig }: Props) => {
       </Stack>
       <Divider />
       <Stack flexGrow={1}>
-        <LogList items={normalizedMessages} />
+        <LogList items={normalizedMessages} onSelect={onSelect} />
       </Stack>
     </Stack>
   );

@@ -54,6 +54,8 @@ export type NormalizedLogMessage = {
   name?: string;
   file?: string;
   line?: number;
+  /** When the message was received: the playback time a click on the line seeks to. */
+  receiveTime?: Time;
 };
 
 export type LogMessageEvent =

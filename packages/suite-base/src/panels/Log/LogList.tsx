@@ -31,11 +31,14 @@ import { DEFAULT_ROW_HEIGHT } from "./constants";
 
 export type LogListProps = {
   items: readonly NormalizedLogMessage[];
+  /** Called when a line with a receive time is clicked; lines are not clickable without it. */
+  onSelect?: (item: NormalizedLogMessage) => void;
 };
 
 type ListItemData = {
   items: readonly NormalizedLogMessage[];
   setRowHeight: (index: number, height: number) => void;
+  onSelect?: (item: NormalizedLogMessage) => void;
 };
 
 function Row(props: {
@@ -44,6 +47,7 @@ function Row(props: {
   style: CSSProperties;
 }): React.JSX.Element {
   const { timeFormat, timeZone } = useAppTimeFormat();
+  const { classes } = useStyles();
   const ref = useRef<HTMLDivElement>(ReactNull);
 
   useEffect(() => {
@@ -53,9 +57,27 @@ function Row(props: {
   }, [props.index, props.data]);
 
   const item = props.data.items[props.index]!;
+  const onSelect = item.receiveTime != undefined ? props.data.onSelect : undefined;
 
   return (
-    <div style={{ ...props.style, height: "auto" }} ref={ref}>
+    <div
+      style={{ ...props.style, height: "auto" }}
+      ref={ref}
+      className={onSelect != undefined ? classes.seekable : undefined}
+      title={onSelect != undefined ? "Click to jump to this time" : undefined}
+      data-testid="log-row"
+      onClick={
+        onSelect != undefined
+          ? () => {
+              // Selecting text to copy it is not a request to seek.
+              if ((window.getSelection()?.toString() ?? "").length > 0) {
+                return;
+              }
+              onSelect(item);
+            }
+          : undefined
+      }
+    >
       <LogMessage value={item} timestampFormat={timeFormat} timeZone={timeZone} />
     </div>
   );
@@ -65,7 +87,7 @@ function Row(props: {
  * List for showing large number of items, which are expected to be appended to the end regularly.
  * Automatically scrolls to the bottom unless you explicitly scroll up.
  */
-function LogList({ items }: LogListProps): React.JSX.Element {
+function LogList({ items, onSelect }: LogListProps): React.JSX.Element {
   const { classes } = useStyles();
 
   // Reference to the list item itself.
@@ -155,11 +177,12 @@ function LogList({ items }: LogListProps): React.JSX.Element {
     () => ({
       items,
       setRowHeight,
+      onSelect,
     }),
     // Add resized width as an extra dep here to force the list to recalculate
     // everything when the width changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [items, setRowHeight, resizedWidth],
+    [items, setRowHeight, onSelect, resizedWidth],
   );
 
   return (

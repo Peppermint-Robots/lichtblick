@@ -10,4 +10,10 @@ export const useStyles = makeStyles()((theme) => ({
     right: 0,
     margin: theme.spacing(1.5),
   },
+  seekable: {
+    cursor: "pointer",
+    "&:hover": {
+      backgroundColor: theme.palette.action.hover,
+    },
+  },
 }));

@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { userEvent } from "@storybook/testing-library";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import "@testing-library/jest-dom";
 
 import MockPanelContextProvider from "@lichtblick/suite-base/components/MockPanelContextProvider";
@@ -62,9 +62,13 @@ describe("LogList Component", () => {
     cleanup();
   });
 
-  function setup(items: NormalizedLogMessage[] = []) {
+  function setup(
+    items: NormalizedLogMessage[] = [],
+    onSelect?: (item: NormalizedLogMessage) => void,
+  ) {
     const props = {
       items,
+      onSelect,
     };
 
     const ui: React.ReactElement = (
@@ -136,5 +140,50 @@ describe("LogList Component", () => {
     expect(virtualizedList.textContent).toContain("INFO");
     expect(virtualizedList.textContent).toContain("WARN");
     expect(virtualizedList.textContent).toContain("ERROR");
+  });
+
+  describe("click to seek", () => {
+    it("reports the clicked line when it has a receive time", () => {
+      // Given
+      const onSelect = jest.fn();
+      const item = { ...createMockLogMessage(0, 2, "Seek here"), receiveTime: { sec: 7, nsec: 5 } };
+      setup([createMockLogMessage(1, 2, "No time"), item], onSelect);
+
+      // When
+      fireEvent.click(screen.getByText("Seek here"));
+
+      // Then
+      expect(onSelect).toHaveBeenCalledTimes(1);
+      expect(onSelect).toHaveBeenCalledWith(item);
+      expect(screen.getByText("Seek here").closest("[data-testid='log-row']")).toHaveAttribute(
+        "title",
+        "Click to jump to this time",
+      );
+    });
+
+    it("leaves lines without a receive time unclickable", () => {
+      // Given
+      const onSelect = jest.fn();
+      setup([createMockLogMessage(0, 2, "No time")], onSelect);
+
+      // When
+      fireEvent.click(screen.getByText("No time"));
+
+      // Then
+      expect(onSelect).not.toHaveBeenCalled();
+      expect(screen.getByText("No time").closest("[data-testid='log-row']")).not.toHaveAttribute(
+        "title",
+      );
+    });
+
+    it("leaves every line unclickable without a handler, as on a live connection", () => {
+      // Given / When
+      setup([{ ...createMockLogMessage(0, 2, "Live"), receiveTime: { sec: 1, nsec: 0 } }]);
+
+      // Then
+      expect(screen.getByText("Live").closest("[data-testid='log-row']")).not.toHaveAttribute(
+        "title",
+      );
+    });
   });
 });

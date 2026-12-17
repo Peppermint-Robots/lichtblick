@@ -13,7 +13,10 @@ import { CameraModelsMap } from "@lichtblick/den/image/types";
 import { fromNanoSec, toNanoSec } from "@lichtblick/rostime";
 import { MessageEvent } from "@lichtblick/suite";
 import { Asset, DraggedMessagePath } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import { Renderer } from "@lichtblick/suite-base/panels/ThreeDeeRender/Renderer";
+import {
+  Renderer,
+  isStaticTransformTopic,
+} from "@lichtblick/suite-base/panels/ThreeDeeRender/Renderer";
 import { DEFAULT_SCENE_EXTENSION_CONFIG } from "@lichtblick/suite-base/panels/ThreeDeeRender/SceneExtensionConfig";
 import { DEFAULT_CAMERA_STATE } from "@lichtblick/suite-base/panels/ThreeDeeRender/camera";
 import { HOVER_PICK_THROTTLE_MS } from "@lichtblick/suite-base/panels/ThreeDeeRender/constants";
@@ -754,6 +757,62 @@ describe("3D Renderer", () => {
     );
     expect(hasQueuedMessages).toBe(true);
 
+    renderer.dispose();
+  });
+
+  it("recognises tf_static topics, namespaced or not", () => {
+    expect(isStaticTransformTopic("/tf_static")).toBe(true);
+    expect(isStaticTransformTopic("tf_static")).toBe(true);
+    expect(isStaticTransformTopic("/robot/tf_static")).toBe(true);
+    expect(isStaticTransformTopic("/tf")).toBe(false);
+    expect(isStaticTransformTopic("/robot/my_tf_static")).toBe(false);
+  });
+
+  it("asks for tf_static to be preloaded when transform preloading is off", () => {
+    // Given
+    const config = {
+      ...defaultRendererConfig,
+      scene: { transforms: { enablePreloading: false } },
+    };
+
+    // When
+    const renderer = new Renderer({ ...defaultRendererProps, config, canvas });
+
+    // Then
+    for (const subscription of renderer.schemaSubscriptions.get("tf2_msgs/TFMessage")!) {
+      expect(subscription.preload).toBe(false);
+      expect(subscription.preloadTopic?.("/robot/tf_static")).toBe(true);
+      expect(subscription.preloadTopic?.("/robot/tf")).toBe(false);
+    }
+    renderer.dispose();
+  });
+
+  it("keeps preloaded static transforms across a backward seek when preloading is off", () => {
+    // Given: static transforms split across two messages at the same time, as from two publishers
+    const config = {
+      ...defaultRendererConfig,
+      scene: { transforms: { enablePreloading: false } },
+    };
+    const renderer = new Renderer({ ...defaultRendererProps, config, canvas });
+    const allFrames = [
+      createTFMessageEvent("base_link", "lidar_link", 1n, [0n], "/robot/tf_static"),
+      createTFMessageEvent("camera_link", "camera_optical_frame", 1n, [0n], "/robot/tf_static"),
+    ];
+    renderer.setCurrentTime(10n);
+    renderer.handleAllFramesMessages(allFrames);
+    renderer.addMessageEventBatch([createTFMessageEvent("odom", "base_link", 9n, [9n], "/robot/tf")]);
+    renderer.animationFrame();
+
+    // When
+    renderer.setCurrentTime(5n);
+    renderer.handleSeek(10n, allFrames);
+    renderer.handleAllFramesMessages(allFrames);
+    renderer.animationFrame();
+
+    // Then
+    const lidar = renderer.transformTree.frame("lidar_link");
+    expect(lidar?.parent()?.id).toBe("base_link");
+    expect(lidar?.transformsSize()).toBe(1);
     renderer.dispose();
   });
 

@@ -126,6 +126,15 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     [enqueueSnackbarFromParent],
   );
 
+  // Declared before the renderer effect so its cleanup runs first on unmount.
+  const unmountingRef = useRef(false);
+  useEffect(() => {
+    unmountingRef.current = false;
+    return () => {
+      unmountingRef.current = true;
+    };
+  }, []);
+
   useEffect(() => {
     const newRenderer = canvas
       ? new Renderer({
@@ -147,6 +156,10 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     rendererRef.current = newRenderer;
     return () => {
       rendererRef.current?.dispose();
+      // A rebuild (e.g. toggling transform preloading) reuses this canvas and its context.
+      if (unmountingRef.current) {
+        rendererRef.current?.releaseContext();
+      }
       rendererRef.current = undefined;
     };
   }, [
@@ -433,13 +446,12 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
 
   // Subscribe to eligible and enabled topics for range messages
   useLayoutEffect(() => {
+    // With preloading off this still holds tf_static topics (see isStaticTransformTopic).
     const transformTopics = transformTopicsToPreload;
-    const isPreloadingEnabled = config.scene.transforms?.enablePreloading !== false;
     const maxMessages: number =
       config.scene.transforms?.maxPreloadMessages ?? MAX_TRANSFORM_MESSAGES;
 
-    // Exit if preloading is disabled
-    if (!isPreloadingEnabled || transformTopics.length === 0) {
+    if (transformTopics.length === 0) {
       setAllFrames([]);
       setIsLoadingTransforms(false);
       setLoadedTransformCount(0);
@@ -590,13 +602,15 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
         }
       }
       if (shouldSubscribe) {
-        const sampling =
-          rendererSubscription.preload === true
-            ? undefined
-            : { mode: "latest-per-render-tick" as const };
+        const preload =
+          rendererSubscription.preload === true ||
+          rendererSubscription.preloadTopic?.(topic.name) === true
+            ? true
+            : rendererSubscription.preload;
+        const sampling = preload === true ? undefined : { mode: "latest-per-render-tick" as const };
         newSubscriptions.push({
           topic: topic.name,
-          preload: rendererSubscription.preload,
+          preload,
           convertTo,
           sampling,
         });

@@ -43,6 +43,7 @@ const createMockRenderer = (overrides?: Record<string, any>) => {
   const listeners = new Map<string, Set<(...args: any[]) => void>>();
   const defaultRenderer = {
     dispose: jest.fn(),
+    releaseContext: jest.fn(),
     forceContextLoss: jest.fn(),
     config: {},
     setTopics: jest.fn(),
@@ -357,6 +358,37 @@ describe("ThreeDeeRender", () => {
     expect(rendererCall?.customCameraModels).toBe(customCameraModels);
   });
 
+  describe("WebGL context", () => {
+    it("keeps the context when a setting rebuilds the renderer and releases it on unmount", async () => {
+      // Given
+      const props = setup({}, { initialState: { scene: { transforms: { enablePreloading: false } } } });
+      const { unmount } = render(<ThreeDeeRender {...props} />);
+      const first = mockedRenderer.mock.results[0]!.value as ReturnType<typeof createMockRenderer>;
+      const initialConfig = mockedRenderer.mock.calls[0]![0].config;
+
+      // When
+      first.config = {
+        ...initialConfig,
+        scene: { ...initialConfig.scene, transforms: { enablePreloading: true } },
+      };
+      act(() => {
+        first.emit("configChange", first);
+      });
+
+      // Then
+      await waitFor(() => {
+        expect(mockedRenderer).toHaveBeenCalledTimes(2);
+      });
+      expect(first.dispose).toHaveBeenCalled();
+      expect(first.releaseContext).not.toHaveBeenCalled();
+
+      const second = mockedRenderer.mock.results[1]!.value as ReturnType<typeof createMockRenderer>;
+      unmount();
+      expect(second.dispose).toHaveBeenCalled();
+      expect(second.releaseContext).toHaveBeenCalled();
+    });
+  });
+
   describe("seek render barrier", () => {
     function deferred<T>() {
       let resolve!: (value: T | PromiseLike<T>) => void;
@@ -561,6 +593,58 @@ describe("ThreeDeeRender", () => {
       // Then
       expect(mockContext.unstable_subscribeMessageRange).toHaveBeenCalledTimes(0);
       expect(mockUnsubscribe).not.toHaveBeenCalled();
+    });
+
+    it("still preloads tf_static topics when transform preloading is disabled", async () => {
+      // Given
+      const customRendererInstance = createMockRenderer({
+        schemaSubscriptions: new Map([
+          [
+            "tf2_msgs/TFMessage",
+            [
+              {
+                preload: false,
+                preloadTopic: (topic: string) => topic.endsWith("/tf_static"),
+                shouldSubscribe: () => true,
+              },
+            ],
+          ],
+        ]),
+      });
+      const topics = [
+        RenderStateBuilder.topic({ name: "/robot/tf", schemaName: "tf2_msgs/TFMessage" }),
+        RenderStateBuilder.topic({ name: "/robot/tf_static", schemaName: "tf2_msgs/TFMessage" }),
+      ];
+      jest.mocked(Renderer).mockImplementationOnce(() => customRendererInstance as any);
+      const subscribe = jest.fn();
+      const mockContext = {
+        ...createPreloadingContext({
+          initialState: { scene: { transforms: { enablePreloading: false } } },
+        }),
+        subscribe,
+      };
+      const props = setup({}, mockContext);
+
+      // When
+      render(<ThreeDeeRender {...props} />);
+      await waitFor(() => {
+        expect(mockContext.onRender).toBeDefined();
+      });
+      act(() => {
+        mockContext.onRender!({ topics }, jest.fn());
+      });
+
+      // Then
+      await waitFor(() => {
+        expect(mockContext.unstable_subscribeMessageRange).toHaveBeenCalledTimes(1);
+      });
+      expect(mockContext.unstable_subscribeMessageRange).toHaveBeenCalledWith(
+        expect.objectContaining({ topic: "/robot/tf_static" }),
+      );
+      expect(subscribe.mock.calls.at(-1)?.[0]).toEqual([
+        { topic: "/robot/tf", preload: false, sampling: { mode: "latest-per-render-tick" } },
+        { topic: "/robot/tf_static", preload: true, sampling: undefined },
+      ]);
     });
 
     it("triggers re-subscription when preload topics change", async () => {

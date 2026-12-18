@@ -163,6 +163,11 @@ Object.defineProperty(LabelMaterial.prototype, "fragmentShaderKey", {
  * An extensible 3D renderer attached to a `HTMLCanvasElement`,
  * `WebGLRenderingContext`, and `SettingsTree`.
  */
+/** Static transforms are recorded once, so only a preload can restore all of them after a seek. */
+export function isStaticTransformTopic(topic: string): boolean {
+  return topic === "tf_static" || topic.endsWith("/tf_static");
+}
+
 export class Renderer extends EventEmitter<RendererEvents> implements IRenderer {
   public readonly interfaceMode: InterfaceMode;
   #canvas: HTMLCanvasElement;
@@ -498,12 +503,10 @@ export class Renderer extends EventEmitter<RendererEvents> implements IRenderer 
     this.#picker.dispose();
     this.input.dispose();
     this.gl.dispose();
-    // `dispose()` frees GPU resources but leaves the underlying WebGL context alive until it is
-    // garbage-collected. On a panel remount (e.g. a layout/robot switch, or "reset to defaults")
-    // a new context is created immediately, so without an explicit teardown the browser's small
-    // active-context budget can be exhausted, causing `new WebGLRenderer` to throw. Force the
-    // context loss so it is released deterministically. Safe here: no code uses `gl` after dispose
-    // and the panel registers no context-loss handler.
+  }
+
+  /** Frees the WebGL context now; only once the canvas is gone, or later renderers on it get the lost context. */
+  public releaseContext(): void {
     this.gl.forceContextLoss();
   }
 
@@ -776,21 +779,25 @@ export class Renderer extends EventEmitter<RendererEvents> implements IRenderer 
       handler: this.#handleFrameTransform,
       shouldSubscribe: () => true,
       preload: preloadTransforms,
+      preloadTopic: isStaticTransformTopic,
     });
     this.#addSchemaSubscriptions(FRAME_TRANSFORMS_DATATYPES, {
       handler: this.#handleFrameTransforms,
       shouldSubscribe: () => true,
       preload: preloadTransforms,
+      preloadTopic: isStaticTransformTopic,
     });
     this.#addSchemaSubscriptions(TF_DATATYPES, {
       handler: this.#handleTFMessage,
       shouldSubscribe: () => true,
       preload: preloadTransforms,
+      preloadTopic: isStaticTransformTopic,
     });
     this.#addSchemaSubscriptions(TRANSFORM_STAMPED_DATATYPES, {
       handler: this.#handleTransformStamped,
       shouldSubscribe: () => true,
       preload: preloadTransforms,
+      preloadTopic: isStaticTransformTopic,
     });
     this.off("resetAllFramesCursor", this.#clearTransformTree);
     if (preloadTransforms) {

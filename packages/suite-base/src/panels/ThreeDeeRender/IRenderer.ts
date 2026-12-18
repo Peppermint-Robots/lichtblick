@@ -195,6 +195,8 @@ export type RendererConfig = {
 export type RendererSubscription<T = unknown> = {
   /** Preload the full history of topic messages as a best effort */
   preload?: boolean;
+  /** Preload matching topics even when `preload` is off */
+  preloadTopic?: (topic: string) => boolean;
   /**
    * By default, topic subscriptions are only created when the topic visibility
    * has been toggled on by the user in the settings sidebar. Override this
@@ -302,6 +304,8 @@ export interface IRenderer extends EventEmitter<RendererEvents> {
   disableImageOnlySubscriptionMode: () => void;
 
   dispose(): void;
+  /** Releases the WebGL context; only once the canvas is going away. */
+  releaseContext(): void;
   cameraSyncError(): undefined | string;
   setCameraSyncError(error: undefined | string): void;
   getPixelRatio(): number;

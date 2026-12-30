@@ -187,6 +187,18 @@ export async function main(): Promise<void> {
     preloaderFileInputIsReady = true;
   });
 
+  // After a reload the renderer asks for the files it had open, to restore them.
+  ipcMain.handle("reopen-files", async (ev, paths: unknown) => {
+    if (!Array.isArray(paths)) {
+      return;
+    }
+    const files = paths.filter(
+      (path): path is string => typeof path === "string" && isFileToOpen(path),
+    );
+    log.debug("reopen-files", files);
+    await injectFilesToOpen(ev.sender.debugger, files);
+  });
+
   ipcMain.handle("setRepresentedFilename", (ev, filePath: string | undefined) => {
     const browserWindow = BrowserWindow.fromId(ev.sender.id);
     browserWindow?.setRepresentedFilename(filePath ?? "");

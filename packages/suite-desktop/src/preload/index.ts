@@ -5,7 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { contextBridge, ipcRenderer } from "electron";
+import { contextBridge, ipcRenderer, webUtils } from "electron";
 import os from "os";
 import { join as pathJoin } from "path";
 
@@ -96,6 +96,10 @@ export function main(): void {
     },
     getAppVersion: (): string => {
       return LICHTBLICK_PRODUCT_VERSION;
+    },
+    getPathForFile: (file: File): string => webUtils.getPathForFile(file),
+    reopenFiles: async (paths: string[]): Promise<void> => {
+      await ipcRenderer.invoke("reopen-files", paths);
     },
   };
 

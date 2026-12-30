@@ -64,7 +64,7 @@ import { SceneExtensionConfig } from "./SceneExtensionConfig";
 import { ScreenOverlay } from "./ScreenOverlay";
 import { SettingsManager, SettingsTreeEntry } from "./SettingsManager";
 import { SharedGeometry } from "./SharedGeometry";
-import { CameraState, isDefaultCameraView, makeDefaultCameraState } from "./camera";
+import { CameraState, isResetCameraView, makeResetCameraState } from "./camera";
 import { DARK_OUTLINE, LIGHT_OUTLINE, stringToRgb } from "./color";
 import { HOVER_PICK_THROTTLE_MS } from "./constants";
 import { FRAME_TRANSFORMS_DATATYPES, FRAME_TRANSFORM_DATATYPES } from "./foxglove";
@@ -90,7 +90,7 @@ import {
   TransformStamped,
   Vector3,
 } from "./ros";
-import { SelectEntry } from "./settings";
+import { DEFAULT_BACKGROUND_COLOR, SelectEntry } from "./settings";
 import {
   AddTransformResult,
   CoordinateFrame,
@@ -993,23 +993,24 @@ export class Renderer extends EventEmitter<RendererEvents> implements IRenderer 
   public setColorScheme(colorScheme: "dark" | "light", backgroundColor: string | undefined): void {
     this.colorScheme = colorScheme;
 
-    const bgColor = backgroundColor
-      ? stringToRgb(tempColor, backgroundColor).convertSRGBToLinear()
-      : undefined;
+    const bgColor = stringToRgb(
+      tempColor,
+      backgroundColor ?? DEFAULT_BACKGROUND_COLOR,
+    ).convertSRGBToLinear();
 
     for (const extension of this.sceneExtensions.values()) {
       extension.setColorScheme(colorScheme, bgColor);
     }
 
     if (colorScheme === "dark") {
-      this.gl.setClearColor(bgColor ?? DARK_BACKDROP);
+      this.gl.setClearColor(bgColor);
       this.outlineMaterial.color.set(DARK_OUTLINE);
       this.outlineMaterial.needsUpdate = true;
       this.instancedOutlineMaterial.color.set(DARK_OUTLINE);
       this.instancedOutlineMaterial.needsUpdate = true;
       this.#selectionBackdrop.setColor(DARK_BACKDROP, 0.8);
     } else {
-      this.gl.setClearColor(bgColor ?? LIGHT_BACKDROP);
+      this.gl.setClearColor(bgColor);
       this.outlineMaterial.color.set(LIGHT_OUTLINE);
       this.outlineMaterial.needsUpdate = true;
       this.instancedOutlineMaterial.color.set(LIGHT_OUTLINE);
@@ -1107,9 +1108,7 @@ export class Renderer extends EventEmitter<RendererEvents> implements IRenderer 
     if (this.interfaceMode === "image") {
       return this.#imageModeExtension?.hasModifiedView() ?? false;
     }
-    // In 3D there is nothing to reset until the user has actually moved off the default vantage
-    // point, so the button stays out of the way until it would do something.
-    return !isDefaultCameraView(this.getCameraState());
+    return !isResetCameraView(this.getCameraState());
   }
 
   public resetView(): void {
@@ -1119,15 +1118,12 @@ export class Renderer extends EventEmitter<RendererEvents> implements IRenderer 
       return;
     }
 
-    // Same reset the "Reset camera" settings action performs, so the two routes cannot disagree.
-    // The config write persists it into the layout; applying it to the camera handler as well
-    // moves the view now rather than waiting for the config to round-trip through React, and keeps
-    // canResetView() honest for the change check below.
-    const defaultState = makeDefaultCameraState();
+    // Applied to the camera handler too, so the view moves without waiting for the config round trip.
+    const resetState = makeResetCameraState();
     this.updateConfig((draft) => {
-      draft.cameraState = defaultState;
+      draft.cameraState = resetState;
     });
-    this.setCameraState(defaultState);
+    this.setCameraState(resetState);
     this.#updateCanResetView();
     this.queueAnimationFrame();
   }
@@ -1889,7 +1885,8 @@ function baseSettingsTree(interfaceMode: InterfaceMode): SettingsTreeNodes {
   if (interfaceMode === "3d") {
     keys.push("cameraState");
   }
-  keys.push("transforms", "topics", "layers");
+  // Custom layers come before topics, which can be a long list.
+  keys.push("transforms", "layers", "topics");
   if (interfaceMode === "3d") {
     keys.push("publish");
   }

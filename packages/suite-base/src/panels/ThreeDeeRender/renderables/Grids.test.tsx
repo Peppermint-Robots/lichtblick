@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { setupJestCanvasMock } from "jest-canvas-mock";
+import * as THREE from "three";
 
 import { SettingsTreeAction } from "@lichtblick/suite";
 import { Asset } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
@@ -13,7 +14,7 @@ import { DEFAULT_PUBLISH_SETTINGS } from "@lichtblick/suite-base/panels/ThreeDee
 import { BasicBuilder } from "@lichtblick/test-builders";
 
 import { RendererConfig } from "../IRenderer";
-import { Grids } from "./Grids";
+import { applyGridDrawOrder, Grids, LayerSettingsGrid } from "./Grids";
 
 jest.mock("three/examples/jsm/libs/draco/draco_decoder.wasm", () => "");
 
@@ -313,5 +314,68 @@ describe("Grids", () => {
       expect(renderer.config.layers[instanceId2]?.order).toBe(initialOrder2);
       expect(renderer.config.layers[instanceId3]?.order).toBe(initialOrder3);
     });
+  });
+});
+
+describe("applyGridDrawOrder", () => {
+  function gridSettings(overrides: Partial<LayerSettingsGrid> = {}): LayerSettingsGrid {
+    return {
+      visible: true,
+      frameLocked: true,
+      label: "Grid",
+      instanceId: "grid",
+      layerId: "foxglove.Grid",
+      frameId: undefined,
+      size: 10,
+      divisions: 10,
+      lineWidth: 1,
+      color: "#248effff",
+      position: [0, 0, 0],
+      rotation: [0, 0, 0],
+      drawBehind: false,
+      ...overrides,
+    };
+  }
+
+  function lineList(): THREE.Object3D {
+    const list = new THREE.Object3D();
+    [1, 2].forEach((renderOrder) => {
+      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
+      mesh.renderOrder = renderOrder;
+      list.add(mesh);
+    });
+    return list;
+  }
+
+  const meshes = (list: THREE.Object3D) =>
+    list.children as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[];
+
+  it("draws the grid under the scene, keeping its passes in order", () => {
+    const list = lineList();
+
+    applyGridDrawOrder(list, gridSettings({ drawBehind: true }));
+
+    const [prepass, line] = meshes(list);
+    expect(prepass!.renderOrder).toBeLessThan(-1_000_000);
+    expect(prepass!.renderOrder).toBeLessThan(line!.renderOrder);
+    for (const mesh of meshes(list)) {
+      expect(mesh.material.depthWrite).toBe(false);
+      expect(mesh.material.transparent).toBe(false);
+      expect(mesh.material.blendSrcAlpha).toBe(THREE.OneFactor);
+    }
+  });
+
+  it("restores the normal draw order when turned off", () => {
+    const list = lineList();
+    applyGridDrawOrder(list, gridSettings({ drawBehind: true }));
+
+    applyGridDrawOrder(list, gridSettings({ color: "#248eff80" }));
+
+    expect(meshes(list).map((mesh) => mesh.renderOrder)).toEqual([1, 2]);
+    for (const mesh of meshes(list)) {
+      expect(mesh.material.transparent).toBe(true);
+      expect(mesh.material.depthWrite).toBe(false);
+      expect(mesh.material.blending).toBe(THREE.NormalBlending);
+    }
   });
 });

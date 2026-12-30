@@ -47,18 +47,20 @@ export const DEFAULT_CAMERA_STATE: CameraState = {
   far: 5000,
 };
 
-/**
- * A fresh, independently mutable copy of the default camera state.
- *
- * `DEFAULT_CAMERA_STATE` holds arrays, so handing it out directly would let a caller (or immer,
- * which freezes what it produces) reach the shared default and affect every later reset.
- */
-export function makeDefaultCameraState(): CameraState {
+/** Where "Reset view" and "Reset camera" go: the default target, seen top-down in 2D, unrotated. */
+export const RESET_CAMERA_STATE: CameraState = {
+  ...DEFAULT_CAMERA_STATE,
+  perspective: false,
+  thetaOffset: 0,
+};
+
+/** A fresh copy of RESET_CAMERA_STATE; immer freezes what it stores, so never hand out the shared arrays. */
+export function makeResetCameraState(): CameraState {
   return {
-    ...DEFAULT_CAMERA_STATE,
-    target: [...DEFAULT_CAMERA_STATE.target],
-    targetOffset: [...DEFAULT_CAMERA_STATE.targetOffset],
-    targetOrientation: [...DEFAULT_CAMERA_STATE.targetOrientation],
+    ...RESET_CAMERA_STATE,
+    target: [...RESET_CAMERA_STATE.target],
+    targetOffset: [...RESET_CAMERA_STATE.targetOffset],
+    targetOrientation: [...RESET_CAMERA_STATE.targetOrientation],
   };
 }
 
@@ -73,25 +75,19 @@ function vectorsEqual(a: readonly number[], b: readonly number[]): boolean {
   return a.length === b.length && a.every((value, index) => numbersEqual(value, b[index] ?? NaN));
 }
 
-/**
- * Whether the camera is still at its default vantage point.
- *
- * Only the fields that decide *where the camera is looking* are compared. `fovy`, `near` and `far`
- * are lens settings a user may deliberately tune, and a changed clipping plane should not make the
- * panel claim the view has been moved.
- */
-export function isDefaultCameraView(state: CameraState | undefined): boolean {
+/** Whether the camera is at the reset view; lens settings (fovy, near, far) are ignored. */
+export function isResetCameraView(state: CameraState | undefined): boolean {
   if (state == undefined) {
     return true;
   }
   return (
-    state.perspective === DEFAULT_CAMERA_STATE.perspective &&
-    numbersEqual(state.distance, DEFAULT_CAMERA_STATE.distance) &&
-    numbersEqual(state.phi, DEFAULT_CAMERA_STATE.phi) &&
-    numbersEqual(state.thetaOffset, DEFAULT_CAMERA_STATE.thetaOffset) &&
-    vectorsEqual(state.target, DEFAULT_CAMERA_STATE.target) &&
-    vectorsEqual(state.targetOffset, DEFAULT_CAMERA_STATE.targetOffset) &&
-    vectorsEqual(state.targetOrientation, DEFAULT_CAMERA_STATE.targetOrientation)
+    state.perspective === RESET_CAMERA_STATE.perspective &&
+    numbersEqual(state.distance, RESET_CAMERA_STATE.distance) &&
+    numbersEqual(state.phi, RESET_CAMERA_STATE.phi) &&
+    numbersEqual(state.thetaOffset, RESET_CAMERA_STATE.thetaOffset) &&
+    vectorsEqual(state.target, RESET_CAMERA_STATE.target) &&
+    vectorsEqual(state.targetOffset, RESET_CAMERA_STATE.targetOffset) &&
+    vectorsEqual(state.targetOrientation, RESET_CAMERA_STATE.targetOrientation)
   );
 }
 

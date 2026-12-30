@@ -393,6 +393,7 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
           draftTransforms = { ...draftTransforms, visible: value };
           draft.transforms[frameKeySanitized] = draftTransforms;
         }
+        draft.scene.transforms = { ...draft.scene.transforms, framesVisible: value };
       });
 
       this.updateSettingsTree();
@@ -456,7 +457,9 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
   #getRenderableSettingsWithDefaults(
     partialDefinedSettings: Partial<LayerSettingsTransform>,
   ): LayerSettingsTransform {
-    return { ...this.#defaultRenderableSettings, ...partialDefinedSettings };
+    const visible =
+      this.renderer.config.scene.transforms?.framesVisible ?? this.#defaultRenderableSettings.visible;
+    return { ...this.#defaultRenderableSettings, visible, ...partialDefinedSettings };
   }
 
   #handleTransformTreeUpdated = (): void => {

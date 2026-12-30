@@ -14,6 +14,7 @@ import type { IRenderer } from "../IRenderer";
 import { DEFAULT_MESH_UP_AXIS } from "../ModelCache";
 import { SceneExtension } from "../SceneExtension";
 import { SettingsTreeEntry } from "../SettingsManager";
+import { DEFAULT_BACKGROUND_COLOR } from "../settings";
 
 export const DEFAULT_LABEL_SCALE_FACTOR = 1;
 
@@ -48,7 +49,7 @@ export class SceneSettings extends SceneExtension {
       backgroundColor: {
         label: t("threeDee:background"),
         input: "rgb",
-        value: config.scene.backgroundColor,
+        value: config.scene.backgroundColor ?? DEFAULT_BACKGROUND_COLOR,
       },
       labelScaleFactor: {
         label: t("threeDee:labelScale"),

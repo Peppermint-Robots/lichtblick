@@ -18,7 +18,10 @@ import {
   isStaticTransformTopic,
 } from "@lichtblick/suite-base/panels/ThreeDeeRender/Renderer";
 import { DEFAULT_SCENE_EXTENSION_CONFIG } from "@lichtblick/suite-base/panels/ThreeDeeRender/SceneExtensionConfig";
-import { DEFAULT_CAMERA_STATE } from "@lichtblick/suite-base/panels/ThreeDeeRender/camera";
+import {
+  DEFAULT_CAMERA_STATE,
+  RESET_CAMERA_STATE,
+} from "@lichtblick/suite-base/panels/ThreeDeeRender/camera";
 import { HOVER_PICK_THROTTLE_MS } from "@lichtblick/suite-base/panels/ThreeDeeRender/constants";
 import { CameraStateSettings } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/CameraStateSettings";
 import { DEFAULT_PUBLISH_SETTINGS } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/PublishSettings";
@@ -406,6 +409,30 @@ describe("3D Renderer", () => {
     expect(renderer.colorScheme).toBe("light");
     expect(setClearColorSpy).toHaveBeenCalled();
 
+    renderer.dispose();
+  });
+
+  it("clears to dark gray when the layout sets no background", () => {
+    const renderer = new Renderer({ ...defaultRendererProps, canvas });
+    const setClearColorSpy = jest.spyOn(renderer.gl, "setClearColor");
+
+    renderer.setColorScheme("light", undefined);
+    const cleared = setClearColorSpy.mock.calls.at(-1)?.[0] as THREE.Color;
+    expect(cleared.getHexString()).toBe("303030");
+
+    renderer.setColorScheme("light", "#ffffff");
+    const custom = setClearColorSpy.mock.calls.at(-1)?.[0] as THREE.Color;
+    expect(custom.getHexString()).toBe("ffffff");
+
+    renderer.dispose();
+  });
+
+  it("lists custom layers before topics in the settings tree", () => {
+    const renderer = new Renderer({ ...defaultRendererProps, canvas });
+
+    const keys = Object.keys(renderer.settings.tree());
+
+    expect(keys.indexOf("layers")).toBeLessThan(keys.indexOf("topics"));
     renderer.dispose();
   });
 
@@ -2536,8 +2563,18 @@ describe("Renderer resetAllFramesCursor event handling", () => {
       distance: 33.4,
     };
 
-    it("offers no reset while the camera is still at the default", () => {
+    it("offers a reset from the default 3D view, since reset goes to 2D", () => {
       const renderer = new Renderer({ ...defaultRendererProps, canvas });
+      expect(renderer.canResetView()).toBe(true);
+      renderer.dispose();
+    });
+
+    it("offers no reset while the camera is at the 2D reset view", () => {
+      const renderer = new Renderer({
+        ...defaultRendererProps,
+        config: { ...defaultRendererConfig, cameraState: RESET_CAMERA_STATE },
+        canvas,
+      });
       expect(renderer.canResetView()).toBe(false);
       renderer.dispose();
     });
@@ -2551,7 +2588,7 @@ describe("Renderer resetAllFramesCursor event handling", () => {
       renderer.dispose();
     });
 
-    it("restores the default camera and withdraws the offer", () => {
+    it("resets to a 2D top-down view and withdraws the offer", () => {
       const renderer = new Renderer({ ...defaultRendererProps, canvas });
       renderer.setCameraState(movedCamera);
 
@@ -2561,7 +2598,8 @@ describe("Renderer resetAllFramesCursor event handling", () => {
       // 19.999999999999993 rather than exactly 20 — which is why canResetView() compares with an
       // epsilon instead of strict equality. Without it the button would never hide after a reset.
       const state = renderer.getCameraState()!;
-      expect(state.distance).toBeCloseTo(DEFAULT_CAMERA_STATE.distance, 6);
+      expect(state.perspective).toBe(false);
+      expect(state.distance).toBeCloseTo(RESET_CAMERA_STATE.distance, 6);
       expect(state.targetOffset[0]).toBeCloseTo(0, 6);
       expect(state.targetOffset[1]).toBeCloseTo(0, 6);
       expect(renderer.canResetView()).toBe(false);
@@ -2577,7 +2615,7 @@ describe("Renderer resetAllFramesCursor event handling", () => {
 
       renderer.resetView();
 
-      expect(renderer.config.cameraState).toEqual(DEFAULT_CAMERA_STATE);
+      expect(renderer.config.cameraState).toEqual(RESET_CAMERA_STATE);
       renderer.dispose();
     });
 
@@ -2608,8 +2646,8 @@ describe("Renderer resetAllFramesCursor event handling", () => {
       renderer.setCameraState(movedCamera);
       renderer.resetView();
 
-      expect(first.targetOffset).not.toBe(DEFAULT_CAMERA_STATE.targetOffset);
-      expect(renderer.config.cameraState).toEqual(DEFAULT_CAMERA_STATE);
+      expect(first.targetOffset).not.toBe(RESET_CAMERA_STATE.targetOffset);
+      expect(renderer.config.cameraState).toEqual(RESET_CAMERA_STATE);
       renderer.dispose();
     });
   });

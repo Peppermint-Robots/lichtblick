@@ -98,4 +98,21 @@ describe("pointExtensionUtils", () => {
       expect(colorMode.options).toEqual(expect.not.arrayContaining([RGBA_OPTION]));
     });
   });
+  describe("flatColor", () => {
+    it("defaults flat color to lavender rather than white", () => {
+      const topic = { name: BasicBuilder.string(), schemaName: ROS_POINTCLOUD_DATATYPE };
+
+      const node = pointSettingsNode(topic, [], { colorMode: "flat" });
+
+      expect(node.fields!.flatColor!.value).toBe("rgba(148, 128, 237, 1)");
+    });
+
+    it("keeps a flat color the user picked", () => {
+      const topic = { name: BasicBuilder.string(), schemaName: ROS_POINTCLOUD_DATATYPE };
+
+      const node = pointSettingsNode(topic, [], { colorMode: "flat", flatColor: "#ff0000ff" });
+
+      expect(node.fields!.flatColor!.value).toBe("#ff0000ff");
+    });
+  });
 });

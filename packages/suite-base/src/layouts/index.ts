@@ -29,7 +29,7 @@ export type BundledLayout = {
 export const bundledLayouts: BundledLayout[] = [
   {
     name: "Robot Diagnostics",
-    version: 3,
+    version: 5,
     data: robotDiagnosticsLayout as LayoutData,
   },
   ...privateLayouts,

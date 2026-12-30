@@ -14,7 +14,9 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
+import { useTheme } from "@mui/material";
 import * as _ from "lodash-es";
+import { useMemo } from "react";
 import { makeStyles } from "tss-react/mui";
 
 import useLogStyles from "@lichtblick/suite-base/panels/Log/useLogStyles";
@@ -23,6 +25,7 @@ import { customTypography } from "@lichtblick/theme";
 
 import LevelToString from "./LevelToString";
 import Stamp from "./Stamp";
+import { AnsiSegment, AnsiStyle, ansiStyleToCss, parseAnsi } from "./ansi";
 import { NormalizedLogMessage } from "./types";
 
 const useStyles = makeStyles()(() => ({
@@ -40,6 +43,29 @@ const useStyles = makeStyles()(() => ({
   },
 }));
 
+/** Message lines split into styled runs; terminal colors carry from one line to the next. */
+function parseLines(message: string): AnsiSegment[][] {
+  let style: AnsiStyle = {};
+  return message.split("\n").map((line) => {
+    const parsed = parseAnsi(line, style);
+    style = parsed.style;
+    return parsed.segments;
+  });
+}
+
+function AnsiLine({ segments, mode }: { segments: AnsiSegment[]; mode: "light" | "dark" }) {
+  return (
+    <>
+      {segments.map((segment, idx) => (
+        // Segments never reorder, so the index is a stable key.
+        <span key={idx} style={ansiStyleToCss(segment.style, mode)}>
+          {segment.text}
+        </span>
+      ))}
+    </>
+  );
+}
+
 export default React.memo(function LogMessage(props: {
   value: NormalizedLogMessage;
   timestampFormat: TimeDisplayMethod;
@@ -49,13 +75,14 @@ export default React.memo(function LogMessage(props: {
 
   const { classes, cx } = useStyles();
   const { classes: logClasses } = useLogStyles();
+  const mode = useTheme().palette.mode;
 
   const strLevel = LevelToString(msg.level);
   const stamp = msg.stamp;
 
   // the first message line is rendered with the info/stamp/name
   // following newlines are rendered on their own line
-  const lines = msg.message.split("\n");
+  const lines = useMemo(() => parseLines(msg.message), [msg.message]);
 
   return (
     <div
@@ -74,7 +101,7 @@ export default React.memo(function LogMessage(props: {
         </span>
         {msg.name != undefined && <span>[{msg.name}]:</span>}
         <span>&nbsp;</span>
-        <span>{lines[0]}</span>
+        <AnsiLine segments={lines[0] ?? []} mode={mode} />
       </div>
       {/* extra lines */}
       <div>
@@ -83,7 +110,7 @@ export default React.memo(function LogMessage(props: {
           return (
             <div key={idx}>
               &nbsp;&nbsp;&nbsp;&nbsp;
-              {line}
+              <AnsiLine segments={line} mode={mode} />
             </div>
           );
         })}

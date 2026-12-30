@@ -157,4 +157,15 @@ describe("filter", () => {
       ).toEqual(ros1msgs);
     });
   });
+
+  it("searches the text shown, not terminal color codes", () => {
+    const colored = [
+      { ...ros2msgs[0]!, message: { ...ros2msgs[0]!.message, msg: "\x1b[36mResync\x1b[00m done" } },
+    ] as MessageEvent<Ros2RosgraphMsgs$Log>[];
+    const filter = (term: string) =>
+      filterMessages(colored, { minLogLevel: 1, searchTerms: [term], nameFilter: {} });
+
+    expect(filter("resync done")).toHaveLength(1);
+    expect(filter("36m")).toHaveLength(0);
+  });
 });

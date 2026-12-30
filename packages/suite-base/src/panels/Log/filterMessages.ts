@@ -16,6 +16,7 @@
 
 import { mightActuallyBePartial } from "@lichtblick/suite-base/util/mightActuallyBePartial";
 
+import { stripAnsi } from "./ansi";
 import { getNormalizedMessage, getNormalizedLevel } from "./conversion";
 import { LogMessageEvent } from "./types";
 
@@ -56,7 +57,7 @@ export default function filterMessages(
     }
 
     const lowerCaseName = mightActuallyBePartial(logMessage).name?.toLowerCase() ?? "";
-    const lowerCaseMsg = getNormalizedMessage(logMessage).toLowerCase();
+    const lowerCaseMsg = stripAnsi(getNormalizedMessage(logMessage)).toLowerCase();
     return searchTermsInLowerCase.some(
       (term) => lowerCaseName.includes(term) || lowerCaseMsg.includes(term),
     );

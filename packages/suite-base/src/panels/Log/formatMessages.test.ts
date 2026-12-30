@@ -57,4 +57,18 @@ describe("formatMessages", () => {
     const formatted = formatMessages([item]);
     expect(formatted).toEqual([`[ERROR] [${formattedTime}] [] ${item.message}`]);
   });
+
+  it("copies messages without terminal color codes", () => {
+    const stamp: Time = { sec: 1672531200, nsec: 0 };
+    const item: NormalizedLogMessage = {
+      level: 2,
+      stamp,
+      name: "TestLogger",
+      message: "\x1b[33mBattery low\x1b[0m",
+    };
+
+    expect(formatMessages([item])[0]).toEqual(
+      `[INFO] [${formatTime(stamp)}] [${item.name}] Battery low`,
+    );
+  });
 });

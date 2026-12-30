@@ -19,8 +19,9 @@ export default makeStyles()(({ palette }) => ({
   warn: {
     color: palette.warning.main,
   },
+  // Plain text, as a terminal prints INFO, so colors embedded in messages stand out.
   info: {
-    color: palette.info.main,
+    color: palette.text.primary,
   },
   debug: {
     color: palette.text.secondary,

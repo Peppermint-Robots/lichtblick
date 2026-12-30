@@ -18,9 +18,10 @@ import { NormalizedLogMessage } from "@lichtblick/suite-base/panels/Log/types";
 import { formatTime } from "@lichtblick/suite-base/util/formatTime";
 
 import LevelToString from "./LevelToString";
+import { stripAnsi } from "./ansi";
 
 const formattedMessage = (item: NormalizedLogMessage, timezone?: string): string => {
-  return `[${LevelToString(item.level)}] [${formatTime(item.stamp, timezone)}] [${item.name}] ${item.message}`;
+  return `[${LevelToString(item.level)}] [${formatTime(item.stamp, timezone)}] [${item.name}] ${stripAnsi(item.message)}`;
 };
 
 export default function formatMessages(items: NormalizedLogMessage[], timezone?: string): string[] {

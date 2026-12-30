@@ -5,12 +5,27 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import OsContextSingleton from "@lichtblick/suite-base/OsContextSingleton";
 import {
   IDataSourceFactory,
   DataSourceFactoryInitializeArgs,
 } from "@lichtblick/suite-base/context/PlayerSelectionContext";
+import {
+  isHostIdShorthand,
+  localSubnetPrefix,
+  resolveWebSocketUrl,
+} from "@lichtblick/suite-base/dataSources/webSocketUrl";
 import FoxgloveWebSocketPlayer from "@lichtblick/suite-base/players/FoxgloveWebSocketPlayer";
 import { Player } from "@lichtblick/suite-base/players/types";
+
+const DEFAULT_PORT = 8765;
+
+function subnetPrefix(): string | undefined {
+  return localSubnetPrefix(
+    OsContextSingleton?.getNetworkInterfaces() ?? [],
+    typeof window === "undefined" ? undefined : window.location.hostname,
+  );
+}
 
 export default class FoxgloveWebSocketDataSourceFactory implements IDataSourceFactory {
   public id = "foxglove-websocket";
@@ -36,7 +51,12 @@ export default class FoxgloveWebSocketDataSourceFactory implements IDataSourceFa
         id: "url",
         label: "WebSocket URL",
         defaultValue: "ws://localhost:8765",
+        description: `A full URL, or just the end of the robot's IP address ("42" or "1.42"); the rest of the address and port ${DEFAULT_PORT} are filled in.`,
+        resolve: (value: string): string => resolveWebSocketUrl(value, subnetPrefix(), DEFAULT_PORT),
         validate: (newValue: string): Error | undefined => {
+          if (isHostIdShorthand(newValue)) {
+            return new Error("Could not find this computer's local network; enter the full address");
+          }
           try {
             const url = new URL(newValue);
             if (url.protocol !== "ws:" && url.protocol !== "wss:") {

@@ -35,6 +35,9 @@ export type Field = {
    * be rejected. If the function returns `undefined`, then the value is accepted.
    */
   validate?: (value: string) => Error | undefined;
+
+  /** Optional expansion of shorthand input into the value that is validated and used */
+  resolve?: (value: string) => string;
 };
 
 export interface IDataSourceFactory {

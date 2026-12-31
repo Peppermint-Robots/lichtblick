@@ -29,7 +29,7 @@ import {
   normalizeTime,
 } from "../normalizeMessages";
 import { ColorRGBA, OccupancyGrid, OCCUPANCY_GRID_DATATYPES } from "../ros";
-import { BaseSettings } from "../settings";
+import { BaseSettings, DRAW_BEHIND_RENDER_ORDER } from "../settings";
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
 
 type ColorModes = "custom" | "costmap" | "map" | "raw";
@@ -42,6 +42,7 @@ export type LayerSettingsOccupancyGrid = BaseSettings & {
   invalidColor: string;
   colorMode: ColorModes;
   alpha: number;
+  drawBehind: boolean;
 };
 
 const INVALID_OCCUPANCY_GRID = "INVALID_OCCUPANCY_GRID";
@@ -51,7 +52,7 @@ const DEFAULT_MAX_COLOR = { r: 0, g: 0, b: 0, a: 1 }; // black
 const DEFAULT_UNKNOWN_COLOR = { r: 0.5, g: 0.5, b: 0.5, a: 1 }; // gray
 const DEFAULT_INVALID_COLOR = { r: 1, g: 0, b: 1, a: 1 }; // magenta
 const DEFAULT_ALPHA = 1.0;
-
+// Below every other renderable, so a background grid is always drawn first.
 const DEFAULT_MIN_COLOR_STR = rgbaToCssString(DEFAULT_MIN_COLOR);
 const DEFAULT_MAX_COLOR_STR = rgbaToCssString(DEFAULT_MAX_COLOR);
 const DEFAULT_UNKNOWN_COLOR_STR = rgbaToCssString(DEFAULT_UNKNOWN_COLOR);
@@ -60,12 +61,13 @@ const DEFAULT_INVALID_COLOR_STR = rgbaToCssString(DEFAULT_INVALID_COLOR);
 const DEFAULT_SETTINGS: LayerSettingsOccupancyGrid = {
   visible: false,
   frameLocked: false,
-  colorMode: "custom",
+  colorMode: "map",
   minColor: DEFAULT_MIN_COLOR_STR,
   maxColor: DEFAULT_MAX_COLOR_STR,
   unknownColor: DEFAULT_UNKNOWN_COLOR_STR,
   invalidColor: DEFAULT_INVALID_COLOR_STR,
   alpha: DEFAULT_ALPHA,
+  drawBehind: true,
 };
 
 export type OccupancyGridUserData = BaseUserData & {
@@ -181,6 +183,12 @@ export class OccupancyGrids extends SceneExtension<OccupancyGridRenderable> {
         input: "boolean",
         value: configWithDefaults.frameLocked,
       };
+      fields.drawBehind = {
+        label: t("threeDee:drawBehind"),
+        input: "boolean",
+        value: configWithDefaults.drawBehind,
+        help: t("threeDee:drawBehindHelp"),
+      };
 
       entries.push({
         path: ["topics", topic.name],
@@ -209,17 +217,9 @@ export class OccupancyGrids extends SceneExtension<OccupancyGridRenderable> {
     const topicName = path[1]!;
     const renderable = this.renderables.get(topicName);
     if (renderable) {
-      const prevTransparent = occupancyGridHasTransparency(renderable.userData.settings);
       const settings = this.renderer.config.topics[topicName];
       renderable.userData.settings = { ...DEFAULT_SETTINGS, ...settings };
-
-      // Check if the transparency changed and we need to create a new material
-      const newTransparent = occupancyGridHasTransparency(renderable.userData.settings);
-      if (prevTransparent !== newTransparent) {
-        renderable.userData.material.transparent = newTransparent;
-        renderable.userData.material.depthWrite = !newTransparent;
-        renderable.userData.material.needsUpdate = true;
-      }
+      applyDrawOrder(renderable.userData.mesh, renderable.userData.settings);
 
       this.#updateOccupancyGridRenderable(
         renderable,
@@ -357,6 +357,7 @@ function createMesh(
   const pickingMaterial = createPickingMaterial(texture);
   const material = createMaterial(texture, topic, settings);
   const mesh = new THREE.Mesh(geometry, material);
+  applyDrawOrder(mesh, settings);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   // This overrides the picking material used for `mesh`. See Picker.ts
@@ -441,6 +442,36 @@ function createMaterial(
     side: THREE.DoubleSide,
     transparent,
   });
+}
+
+/** Draw-behind grids render first in the opaque pass and write no depth; alpha still blends with the background. */
+export function applyDrawOrder(mesh: THREE.Mesh, settings: LayerSettingsOccupancyGrid): void {
+  const material = mesh.material as THREE.MeshBasicMaterial;
+  const transparent = occupancyGridHasTransparency(settings);
+  const drawBehind = settings.drawBehind;
+  const blending = drawBehind ? THREE.CustomBlending : THREE.NormalBlending;
+  const materialTransparent = drawBehind ? false : transparent;
+  const depthWrite = drawBehind ? false : !transparent;
+  mesh.renderOrder = drawBehind ? DRAW_BEHIND_RENDER_ORDER : 0;
+  keepCanvasOpaque(material);
+  if (
+    material.transparent !== materialTransparent ||
+    material.depthWrite !== depthWrite ||
+    material.blending !== blending
+  ) {
+    material.transparent = materialTransparent;
+    material.depthWrite = depthWrite;
+    material.blending = blending;
+    material.needsUpdate = true;
+  }
+}
+
+/** Custom blending as NormalBlending does it; blending alpha by alpha too would let the page show through the canvas. */
+export function keepCanvasOpaque(material: THREE.Material): void {
+  material.blendSrc = THREE.SrcAlphaFactor;
+  material.blendDst = THREE.OneMinusSrcAlphaFactor;
+  material.blendSrcAlpha = THREE.OneFactor;
+  material.blendDstAlpha = THREE.OneMinusSrcAlphaFactor;
 }
 
 function createPickingMaterial(texture: THREE.DataTexture): THREE.ShaderMaterial {
@@ -532,20 +563,20 @@ function paletteColorCached(
   let palette: [number, number, number, number][] | undefined;
   switch (paletteColorMode) {
     case "costmap":
-      costmapPalette ??= createCostmapPalette();
+      costmapPalette ??= paletteToLinear(createCostmapPalette());
       palette = costmapPalette;
       break;
     case "map":
-      mapPalette ??= createMapPalette();
+      mapPalette ??= paletteToLinear(createMapPalette());
       palette = mapPalette;
       break;
     case "raw":
-      rawPalette ??= createRawPalette();
+      rawPalette ??= paletteToLinear(createRawPalette());
       palette = rawPalette;
       break;
     default:
       // Default to raw palette if unknown colormode, the user will have an error already in the settings
-      rawPalette ??= createRawPalette();
+      rawPalette ??= paletteToLinear(createRawPalette());
       palette = rawPalette;
   }
 
@@ -556,9 +587,17 @@ function paletteColorCached(
   output.a = colorRaw[3];
 }
 
+/** Palettes hold sRGB colors as rviz shows them; the grid texture is linear, so convert once. */
+export function paletteToLinear(
+  palette: [number, number, number, number][],
+): [number, number, number, number][] {
+  const toLinear = (value: number) => Math.trunc(SRGBToLinear(value / 255) * 255);
+  return palette.map(([r, g, b, a]) => [toLinear(r), toLinear(g), toLinear(b), a]);
+}
+
 // Based off of rviz map implementation
 // https://github.com/ros-visualization/rviz/blob/1f622b8c95b8e188841b5505db2f97394d3e9c6c/src/rviz/default_plugin/map_display.cpp#L284
-function createMapPalette() {
+function createMapPalette(): [number, number, number, number][] {
   let index = 0;
   const palette = new Array(256).fill([0, 0, 0, 0]);
 
@@ -585,7 +624,7 @@ function createMapPalette() {
 
 // Based off of rviz costmap implementation
 // https://github.com/ros-visualization/rviz/blob/1f622b8c95b8e188841b5505db2f97394d3e9c6c/src/rviz/default_plugin/map_display.cpp#L322
-function createCostmapPalette() {
+function createCostmapPalette(): [number, number, number, number][] {
   let index = 0;
   const palette = new Array(256).fill([0, 0, 0, 0]);
   // zero values have alpha=0
@@ -619,7 +658,7 @@ function createCostmapPalette() {
 
 // Based off of rviz raw implementation
 // https://github.com/ros-visualization/rviz/blob/1f622b8c95b8e188841b5505db2f97394d3e9c6c/src/rviz/default_plugin/map_display.cpp#L377
-function createRawPalette() {
+function createRawPalette(): [number, number, number, number][] {
   let index = 0;
   const palette = new Array(256).fill([0, 0, 0, 0]);
 

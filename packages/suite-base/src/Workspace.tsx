@@ -87,6 +87,7 @@ import { useDefaultWebLaunchPreference } from "@lichtblick/suite-base/hooks/useD
 import useElectronFilesToOpen from "@lichtblick/suite-base/hooks/useElectronFilesToOpen";
 import { useHandleFiles } from "@lichtblick/suite-base/hooks/useHandleFiles";
 import { useLayoutTransfer } from "@lichtblick/suite-base/hooks/useLayoutTransfer";
+import useRestoreAfterReload from "@lichtblick/suite-base/hooks/useRestoreAfterReload";
 import useSeekTimeFromCLI from "@lichtblick/suite-base/hooks/useSeekTimeFromCLI";
 import { useStructureItemsStoreManager } from "@lichtblick/suite-base/panels/Plot/hooks/useStructureItemsStoreManager";
 import { PlayerPresence } from "@lichtblick/suite-base/players/types";
@@ -667,6 +668,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
   }, [playerPresence, seek, unappliedTime]);
 
   useSeekTimeFromCLI();
+  useRestoreAfterReload();
 
   const appBar = useMemo(
     () => (

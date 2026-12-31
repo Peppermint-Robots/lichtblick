@@ -18,13 +18,16 @@
       "scene": {
         "transforms": {
           "enablePreloading": true,
-          "showLabel": false
+          "showLabel": false,
+          "framesVisible": false
         }
       },
       "transforms": {},
       "topics": {
         "/map": {
-          "visible": true
+          "visible": true,
+          "colorMode": "map",
+          "alpha": 0.7
         },
         "/scan": {
           "visible": true,

@@ -364,6 +364,49 @@ describe("FrameAxes", () => {
       }
     });
 
+    it("keeps frames that appear after hide-all hidden, and shows them again after show-all", () => {
+      renderer.transformTree.getOrCreateFrame("frame1");
+      renderer.emit("transformTreeUpdated", renderer);
+      const frameAxes = renderer.sceneExtensions.get("foxglove.FrameAxes") as FrameAxes;
+      const nodeAction = (id: string): SettingsTreeAction => ({
+        action: "perform-node-action",
+        payload: { id, path: ["transforms"] },
+      });
+
+      frameAxes.handleSettingsAction(nodeAction("hide-all"));
+      renderer.transformTree.getOrCreateFrame("late_frame");
+      renderer.emit("transformTreeUpdated", renderer);
+
+      expect(renderer.config.scene.transforms?.framesVisible).toBe(false);
+      expect(frameAxes.renderables.get("late_frame")?.userData.settings.visible).toBe(false);
+
+      frameAxes.handleSettingsAction(nodeAction("show-all"));
+      renderer.transformTree.getOrCreateFrame("later_frame");
+      renderer.emit("transformTreeUpdated", renderer);
+
+      expect(frameAxes.renderables.get("later_frame")?.userData.settings.visible).toBe(true);
+    });
+
+    it("hides frames by default when the layout says so, unless a frame is turned on", () => {
+      renderer.dispose();
+      renderer = new Renderer({
+        ...defaultRendererProps,
+        canvas,
+        config: {
+          ...defaultRendererConfig,
+          scene: { transforms: { framesVisible: false } },
+          transforms: { "frame:shown": { visible: true } },
+        },
+      });
+      renderer.transformTree.getOrCreateFrame("hidden");
+      renderer.transformTree.getOrCreateFrame("shown");
+      renderer.emit("transformTreeUpdated", renderer);
+      const frameAxes = renderer.sceneExtensions.get("foxglove.FrameAxes") as FrameAxes;
+
+      expect(frameAxes.renderables.get("hidden")?.userData.settings.visible).toBe(false);
+      expect(frameAxes.renderables.get("shown")?.userData.settings.visible).toBe(true);
+    });
+
     it("updates label size when labelSize setting is changed", () => {
       // Given: FrameAxes extension with a frame
       renderer.transformTree.getOrCreateFrame("test_frame");

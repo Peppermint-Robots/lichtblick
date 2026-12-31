@@ -59,6 +59,7 @@ import UserScriptPlayer from "@lichtblick/suite-base/players/UserScriptPlayer";
 import { Player } from "@lichtblick/suite-base/players/types";
 import { UserScripts } from "@lichtblick/suite-base/types/panels";
 import { mergeMultipleFileNames } from "@lichtblick/suite-base/util/mergeMultipleFileName";
+import { forgetOpenFiles, rememberOpenFiles } from "@lichtblick/suite-base/util/reloadSession";
 
 const log = Logger.getLogger(__filename);
 
@@ -184,6 +185,7 @@ export default function PlayerManager(
         const newPlayer = foundSource.initialize({
           metricsCollector,
         });
+        forgetOpenFiles();
 
         setBasePlayer(newPlayer);
         return;
@@ -204,6 +206,10 @@ export default function PlayerManager(
               sourceMetadata: args.sourceMetadata,
             });
             setBasePlayer(newPlayer);
+            // A file source restored from the URL makes no player; keep its files for reload restore.
+            if (newPlayer) {
+              forgetOpenFiles();
+            }
 
             if (args.params?.url) {
               addRecent({
@@ -241,6 +247,7 @@ export default function PlayerManager(
               });
 
               setBasePlayer(newPlayer);
+              rememberOpenFiles(multiFile ? fileList : file ? [file] : []);
               return;
             } else if (handles) {
               for (const handle of handles) {
@@ -267,6 +274,7 @@ export default function PlayerManager(
               });
 
               setBasePlayer(newPlayer);
+              rememberOpenFiles(filesHandled);
               // Fallback handles produced by the <input type="file"> picker (see
               // showOpenFilePicker.tsx) are not structured-cloneable and cannot be persisted to
               // the IndexedDB recents store — only add native handles to recents.

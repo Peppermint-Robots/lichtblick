@@ -159,6 +159,8 @@ export type RendererConfig = {
       enablePreloading?: boolean;
       /** Maximum number of transform messages to keep when preloading (default: 10000) */
       maxPreloadMessages?: number;
+      /** Visibility of frames with no setting of their own; set by Show all / Hide all */
+      framesVisible?: boolean;
     };
     /** Sync camera with other 3d panels */
     syncCamera?: boolean;

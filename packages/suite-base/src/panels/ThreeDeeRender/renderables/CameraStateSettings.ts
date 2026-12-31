@@ -23,7 +23,12 @@ import {
 import type { FollowMode, IRenderer } from "../IRenderer";
 import { SceneExtension } from "../SceneExtension";
 import { SettingsTreeEntry } from "../SettingsManager";
-import { CameraState, DEFAULT_CAMERA_STATE, DEFAULT_ORBIT_CONTROLS_CONFIG } from "../camera";
+import {
+  CameraState,
+  DEFAULT_CAMERA_STATE,
+  DEFAULT_ORBIT_CONTROLS_CONFIG,
+  makeResetCameraState,
+} from "../camera";
 import { PRECISION_DEGREES, PRECISION_DISTANCE } from "../settings";
 
 const DISPLAY_FRAME_NOT_FOUND = "DISPLAY_FRAME_NOT_FOUND";
@@ -273,7 +278,7 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
   public override handleSettingsAction = (action: SettingsTreeAction): void => {
     if (action.action === "perform-node-action" && action.payload.id === "reset-camera") {
       this.renderer.updateConfig((draft) => {
-        draft.cameraState = _.cloneDeep(DEFAULT_CAMERA_STATE);
+        draft.cameraState = makeResetCameraState();
       });
       this.updateSettingsTree();
       return;

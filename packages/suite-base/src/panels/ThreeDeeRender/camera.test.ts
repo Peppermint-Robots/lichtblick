@@ -8,47 +8,52 @@
 import {
   CameraState,
   DEFAULT_CAMERA_STATE,
-  isDefaultCameraView,
-  makeDefaultCameraState,
+  RESET_CAMERA_STATE,
+  isResetCameraView,
+  makeResetCameraState,
 } from "./camera";
 
-describe("makeDefaultCameraState", () => {
-  it("equals the default", () => {
-    expect(makeDefaultCameraState()).toEqual(DEFAULT_CAMERA_STATE);
+describe("makeResetCameraState", () => {
+  it("is the default target seen top-down in 2D, unrotated", () => {
+    expect(makeResetCameraState()).toEqual({
+      ...DEFAULT_CAMERA_STATE,
+      perspective: false,
+      thetaOffset: 0,
+    });
   });
 
   it("does not share array references with the shared default", () => {
     // Handing out the shared arrays would let one reset (or immer freezing the result) corrupt
     // every later one.
-    const first = makeDefaultCameraState();
-    const second = makeDefaultCameraState();
-    expect(first.targetOffset).not.toBe(DEFAULT_CAMERA_STATE.targetOffset);
+    const first = makeResetCameraState();
+    const second = makeResetCameraState();
+    expect(first.targetOffset).not.toBe(RESET_CAMERA_STATE.targetOffset);
     expect(first.targetOffset).not.toBe(second.targetOffset);
-    expect(first.target).not.toBe(DEFAULT_CAMERA_STATE.target);
-    expect(first.targetOrientation).not.toBe(DEFAULT_CAMERA_STATE.targetOrientation);
+    expect(first.target).not.toBe(RESET_CAMERA_STATE.target);
+    expect(first.targetOrientation).not.toBe(RESET_CAMERA_STATE.targetOrientation);
   });
 
   it("survives being frozen, as immer freezes what it produces", () => {
-    const state = makeDefaultCameraState();
+    const state = makeResetCameraState();
     Object.freeze(state.targetOffset);
-    expect(() => makeDefaultCameraState()).not.toThrow();
-    expect(Object.isFrozen(makeDefaultCameraState().targetOffset)).toBe(false);
+    expect(() => makeResetCameraState()).not.toThrow();
+    expect(Object.isFrozen(makeResetCameraState().targetOffset)).toBe(false);
   });
 });
 
-describe("isDefaultCameraView", () => {
+describe("isResetCameraView", () => {
   const moved = (overrides: Partial<CameraState>): CameraState => ({
-    ...makeDefaultCameraState(),
+    ...makeResetCameraState(),
     ...overrides,
   });
 
   it("treats the default as unmoved", () => {
-    expect(isDefaultCameraView(makeDefaultCameraState())).toBe(true);
-    expect(isDefaultCameraView(DEFAULT_CAMERA_STATE)).toBe(true);
+    expect(isResetCameraView(makeResetCameraState())).toBe(true);
+    expect(isResetCameraView(RESET_CAMERA_STATE)).toBe(true);
   });
 
   it("treats a missing state as unmoved, so no button is offered before the camera exists", () => {
-    expect(isDefaultCameraView(undefined)).toBe(true);
+    expect(isResetCameraView(undefined)).toBe(true);
   });
 
   it.each([
@@ -58,9 +63,9 @@ describe("isDefaultCameraView", () => {
     ["rotated", { thetaOffset: 14.39 }],
     ["retargeted", { target: [5, 0, 0] as const }],
     ["reoriented", { targetOrientation: [0, 0, 1, 0] as const }],
-    ["switched to orthographic", { perspective: false }],
+    ["switched to 3D", { perspective: true }],
   ])("detects a camera that has been %s", (_label, overrides) => {
-    expect(isDefaultCameraView(moved(overrides))).toBe(false);
+    expect(isResetCameraView(moved(overrides))).toBe(false);
   });
 
   it.each([
@@ -68,15 +73,15 @@ describe("isDefaultCameraView", () => {
     ["near", { near: 0.01 }],
     ["far", { far: 10_000 }],
   ])("ignores the lens setting %s, which the user may have tuned deliberately", (_l, overrides) => {
-    expect(isDefaultCameraView(moved(overrides))).toBe(true);
+    expect(isResetCameraView(moved(overrides))).toBe(true);
   });
 
   it("tolerates floating-point drift rather than showing the button forever", () => {
-    expect(isDefaultCameraView(moved({ distance: DEFAULT_CAMERA_STATE.distance + 1e-12 }))).toBe(
+    expect(isResetCameraView(moved({ distance: RESET_CAMERA_STATE.distance + 1e-12 }))).toBe(
       true,
     );
     expect(
-      isDefaultCameraView(moved({ targetOffset: [0, 0, -8.35587542267099e-17] as const })),
+      isResetCameraView(moved({ targetOffset: [0, 0, -8.35587542267099e-17] as const })),
     ).toBe(true);
   });
 });

@@ -41,7 +41,7 @@ export type LayerSettingsPointExtension = BaseSettings &
 const DEFAULT_POINT_SIZE = 1.5;
 const DEFAULT_POINT_SHAPE = "circle";
 const DEFAULT_COLOR_MAP = "turbo";
-const DEFAULT_FLAT_COLOR = { r: 1, g: 1, b: 1, a: 1 };
+const DEFAULT_FLAT_COLOR = { r: 148 / 255, g: 128 / 255, b: 237 / 255, a: 1 }; // lavender, as in Foxglove
 const DEFAULT_MIN_COLOR = { r: 100 / 255, g: 47 / 255, b: 105 / 255, a: 1 };
 const DEFAULT_MAX_COLOR = { r: 227 / 255, g: 177 / 255, b: 135 / 255, a: 1 };
 

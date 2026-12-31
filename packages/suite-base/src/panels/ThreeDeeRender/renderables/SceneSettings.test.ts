@@ -209,6 +209,16 @@ describe("SceneSettings — settingsNodes", () => {
     renderer.dispose();
   });
 
+  it("shows the dark gray default background", () => {
+    const renderer = makeRenderer();
+    const sceneSettings = new SceneSettings(renderer);
+
+    const [entry] = sceneSettings.settingsNodes();
+
+    expect(entry?.node.fields?.backgroundColor).toMatchObject({ value: "#303030" });
+    renderer.dispose();
+  });
+
   it("omits the debugPicking field in production", () => {
     const originalEnv = process.env.NODE_ENV;
     process.env.NODE_ENV = "production";

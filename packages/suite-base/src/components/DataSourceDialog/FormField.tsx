@@ -19,12 +19,16 @@ type Props = {
 
 export function FormField(props: Props): React.JSX.Element {
   const [error, setError] = useState<string | undefined>();
+  const [resolvedHint, setResolvedHint] = useState<string | undefined>();
   const field = props.field;
 
   const onChange = (event: ChangeEvent<HTMLInputElement>) => {
     setError(undefined);
+    setResolvedHint(undefined);
 
-    const maybeError = field.validate?.(event.target.value);
+    const rawValue = event.target.value;
+    const value = field.resolve?.(rawValue) ?? rawValue;
+    const maybeError = field.validate?.(value);
 
     if (maybeError instanceof Error) {
       setError(maybeError.message);
@@ -32,7 +36,10 @@ export function FormField(props: Props): React.JSX.Element {
       return;
     }
 
-    props.onChange(event.target.value);
+    if (value !== rawValue.trim()) {
+      setResolvedHint(`Connects to ${value}`);
+    }
+    props.onChange(value);
   };
 
   return (
@@ -43,7 +50,7 @@ export function FormField(props: Props): React.JSX.Element {
         key={field.label}
         label={field.label}
         error={error != undefined}
-        helperText={error}
+        helperText={error ?? resolvedHint}
         slotProps={{
           formHelperText: {
             variant: "standard",

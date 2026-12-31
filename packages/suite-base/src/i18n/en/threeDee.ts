@@ -117,6 +117,8 @@ export const threeDee = {
   colorModeRvizCostmap: "Costmap",
   colorModeRvizMap: "Map",
   frameLock: "Frame lock",
+  drawBehind: "Draw behind",
+  drawBehindHelp: "Draw this grid underneath everything else in the scene",
   invalidColor: "Invalid color",
   maxColor: "Max color",
   minColor: "Min color",

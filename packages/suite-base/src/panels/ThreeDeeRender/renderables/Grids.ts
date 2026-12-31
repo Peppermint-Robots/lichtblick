@@ -7,6 +7,7 @@
 
 import { t } from "i18next";
 import * as _ from "lodash-es";
+import * as THREE from "three";
 
 import Logger from "@lichtblick/log";
 import { SettingsTreeAction, SettingsTreeFields } from "@lichtblick/suite";
@@ -18,8 +19,14 @@ import { SettingsTreeEntry } from "../SettingsManager";
 import { stringToRgba } from "../color";
 import { vec3TupleApproxEquals } from "../math";
 import { Marker, MarkerAction, MarkerType, TIME_ZERO, Vector3 } from "../ros";
-import { CustomLayerSettings, PRECISION_DEGREES, PRECISION_DISTANCE } from "../settings";
+import {
+  CustomLayerSettings,
+  DRAW_BEHIND_RENDER_ORDER,
+  PRECISION_DEGREES,
+  PRECISION_DISTANCE,
+} from "../settings";
 import { makePose, xyzrpyToPose } from "../transforms";
+import { keepCanvasOpaque } from "./OccupancyGrids";
 import { RenderableLineList } from "./markers/RenderableLineList";
 
 const log = Logger.getLogger(__filename);
@@ -33,6 +40,7 @@ export type LayerSettingsGrid = CustomLayerSettings & {
   color: string;
   position: [number, number, number];
   rotation: [number, number, number];
+  drawBehind: boolean;
 };
 
 const LAYER_ID = "foxglove.Grid";
@@ -42,6 +50,8 @@ const DEFAULT_LINE_WIDTH = 1;
 const DEFAULT_COLOR = "#248eff";
 const MAX_DIVISIONS = 4096; // The JS heap size is a limiting factor
 const LINE_OPTIONS = { worldUnits: false };
+// Below draw-behind maps, so a map still covers the grid.
+const GRID_DRAW_BEHIND_RENDER_ORDER = DRAW_BEHIND_RENDER_ORDER - 10;
 
 const DEFAULT_SETTINGS: LayerSettingsGrid = {
   visible: true,
@@ -56,6 +66,7 @@ const DEFAULT_SETTINGS: LayerSettingsGrid = {
   color: DEFAULT_COLOR,
   position: [0, 0, 0],
   rotation: [0, 0, 0],
+  drawBehind: false,
 };
 
 export type GridUserData = BaseUserData & {
@@ -165,6 +176,12 @@ export class Grids extends SceneExtension<GridRenderable> {
           labels: ["R", "P", "Y"],
           precision: PRECISION_DEGREES,
           value: config.rotation ?? [0, 0, 0],
+        },
+        drawBehind: {
+          label: t("threeDee:drawBehind"),
+          input: "boolean",
+          value: config.drawBehind ?? DEFAULT_SETTINGS.drawBehind,
+          help: t("threeDee:drawBehindHelp"),
         },
       };
 
@@ -297,6 +314,7 @@ export class Grids extends SceneExtension<GridRenderable> {
       const marker = createMarker(newSettings);
       renderable.userData.lineList.update(marker, undefined);
     }
+    applyGridDrawOrder(renderable.userData.lineList, newSettings);
 
     // Update the pose if it changed
     if (
@@ -331,6 +349,36 @@ export class Grids extends SceneExtension<GridRenderable> {
     this.add(renderable);
     this.renderables.set(instanceId, renderable);
     return renderable;
+  }
+}
+
+const tempGridColor = { r: 0, g: 0, b: 0, a: 0 };
+
+/** Draw-behind grids render before the rest of the scene and write no depth, so everything draws over them. */
+export function applyGridDrawOrder(lineList: THREE.Object3D, settings: LayerSettingsGrid): void {
+  const transparent = stringToRgba(tempGridColor, settings.color).a < 1;
+  const { drawBehind } = settings;
+  for (const child of lineList.children) {
+    if (!(child instanceof THREE.Mesh)) {
+      continue;
+    }
+    const baseRenderOrder = (child.userData.baseRenderOrder ??= child.renderOrder) as number;
+    child.renderOrder = drawBehind ? GRID_DRAW_BEHIND_RENDER_ORDER + baseRenderOrder : baseRenderOrder;
+    const material = child.material as THREE.Material;
+    keepCanvasOpaque(material);
+    const materialTransparent = drawBehind ? false : transparent;
+    const depthWrite = drawBehind ? false : !transparent;
+    const blending = drawBehind ? THREE.CustomBlending : THREE.NormalBlending;
+    if (
+      material.transparent !== materialTransparent ||
+      material.depthWrite !== depthWrite ||
+      material.blending !== blending
+    ) {
+      material.transparent = materialTransparent;
+      material.depthWrite = depthWrite;
+      material.blending = blending;
+      material.needsUpdate = true;
+    }
   }
 }
 

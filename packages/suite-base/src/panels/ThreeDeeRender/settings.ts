@@ -45,6 +45,10 @@ export type CustomLayerSettings = BaseSettings & {
 
 export const PRECISION_DISTANCE = 3; // [1mm]
 export const PRECISION_DEGREES = 1;
+/** Render order for layers drawn underneath the rest of the scene. */
+export const DRAW_BEHIND_RENDER_ORDER = -1_000_000;
+/** Scene background when a layout sets none: dark gray, as in RViz. */
+export const DEFAULT_BACKGROUND_COLOR = "#303030";
 
 export function fieldSize(
   label: string,

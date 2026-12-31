@@ -283,7 +283,7 @@ export function colorModeSettingsFields<Settings extends ColorModeSettings & Bas
 }: {
   msgFields?: string[];
   config: Partial<Settings>;
-  defaults: Pick<Settings, "gradient">;
+  defaults: Pick<Settings, "gradient"> & Partial<Pick<Settings, "flatColor">>;
   modifiers: {
     supportsPackedRgbModes: boolean;
     supportsRgbaFieldsMode: boolean;
@@ -292,7 +292,7 @@ export function colorModeSettingsFields<Settings extends ColorModeSettings & Bas
   };
 }): NonNullable<SettingsTreeNode["fields"]> {
   const colorMode = config.colorMode ?? (hideFlatColor === true ? "gradient" : "flat");
-  const flatColor = config.flatColor ?? "#ffffff";
+  const flatColor = config.flatColor ?? defaults.flatColor ?? "#ffffff";
   const gradient = config.gradient;
   const colorMap = config.colorMap ?? "turbo";
   const explicitAlpha = config.explicitAlpha ?? 1;

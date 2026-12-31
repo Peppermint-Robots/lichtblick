@@ -31,4 +31,8 @@ export interface OsContext {
   getNetworkInterfaces: () => NetworkInterface[];
   // Get the version string from package.json
   getAppVersion: () => string;
+  // Path of a File opened from disk, or "" when it has none
+  getPathForFile?: (file: File) => string;
+  // Ask the main process to open these files in this window, as if passed on the command line
+  reopenFiles?: (paths: string[]) => Promise<void>;
 }
